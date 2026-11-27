@@ -1,0 +1,9 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Forecasting U.S. Sports Betting Activity and State Tax Revenue",
+    "section": "",
+    "text": "Introduction\nThe objective of this project is to develop a predictive model for U.S. sports betting activity and use the results to estimate future state tax revenue.\nThis project builds on the work completed in Project 2, where we developed a Shiny application to explore historical sports betting activity across U.S. jurisdictions.\n\n\nData\n\n\nExploratory Data Analysis\n\n\nData Preparation for Modeling\n\n\nTraining and Test Sets\n\n\nModel Evaluation Metric\n\n\nRegression Tree\n\n\nRandom Forest\n\n\nFinal Model Selection\n\n\nTax Revenue Forecasting\n\n\nPrediction Uncertainty\n\n\nConclusions\n\n\nAPI and Docker"
+  }
+]
