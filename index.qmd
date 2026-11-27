@@ -1,7 +1,7 @@
 ---
 title: "Forecasting U.S. Sports Betting Activity and State Tax Revenue"
 author: "Alfonso Straffon"
-date: "Fall 2026"
+date: "2026-12-02"
 format: html
 ---
 
@@ -16,8 +16,118 @@ developed a Shiny application to explore historical sports betting
 activity across U.S. jurisdictions.
 
 # Data
+For this project, we will be using the same data we used in Project 2. The sports betting dataset consists of 2,377 monthly observations across 35 U.S. jurisdictions, covering the period from June 2018 through August 2026. The data was personally collected and compiled from reports published primarily by state gaming regulators.
+
+The dataset includes sports betting handle, gross gaming revenue, taxable revenue, taxes, promotional deductions, and hold percentages, as well as a breakdown of mobile and retail sports betting activity where available.
+
+We will also be using annual state population estimates from the U.S. Census Bureau covering the period from 2018 through 2025.
+```{r}
+# Load tidyverse for data manipulation and visualization
+library(tidyverse)
+
+# Import the cleaned sports betting data from Project 2
+sports <- read_csv("data/sports_betting_clean.csv",
+                   show_col_types = FALSE)
+
+# Import the cleaned state population data from Project 2
+population <- read_csv("data/state_population_clean.csv",
+                       show_col_types = FALSE)
+
+# Examine the dimensions of both datasets
+dim(sports)
+dim(population)
+
+# Examine the variables and their data types
+glimpse(sports)
+glimpse(population)
+```
 
 # Exploratory Data Analysis
+Before fitting our predictive models, we will explore the data to better understand the historical growth and development of sports betting markets across the U.S.
+
+One important consideration is that states legalized and launched sports betting at different points in time. As a result, our dataset contains markets at different stages of maturity and with different lengths of reporting history.
+
+We will explore the relationship between sports betting activity, population, mobile betting availability, market maturity, and seasonality. We will also examine historical handle growth, hold percentages, and effective tax rates, given that the ultimate objective of our project is to forecast future state tax revenue.
+
+This exploratory analysis will help us determine which variables may be appropriate to include in our predictive models.
+
+```{r}
+# Count the number of unique sports betting jurisdictions
+n_distinct(sports$state)
+
+# Identify the earliest and latest reporting months
+range(sports$month)
+
+# Identify the years covered by our population dataset
+range(population$year)
+
+# Count the number of monthly observations for each jurisdiction
+state_summary <- sports |>
+  group_by(state) |>
+  summarise(
+    observations = n(),
+    first_month = min(month),
+    last_month = max(month),
+    .groups = "drop"
+  ) |>
+  arrange(first_month)
+
+# Display the summary for all jurisdictions
+knitr::kable(state_summary)
+```
+
+## Incorporating Population Data
+Given the differences in population across states, we will incorporate population data into our sports betting dataset. This will allow us to analyze sports betting activity on a per-capita basis and make more meaningful comparisons across markets of different sizes.
+
+Since our population data only extends through 2025, we will use the 2025 population estimates as an approximation for 2026.
+
+```{r}
+# Create a reporting year variable from the monthly date
+# Use 2025 population estimates for observations in 2026
+sports_pop <- sports |>
+  mutate(
+    year = lubridate::year(month),
+    population_year = if_else(year == 2026, 2025, year)
+  ) |>
+
+  # Join sports betting and population data by state and year
+  left_join(
+    population,
+    by = c("state", "population_year" = "year")
+  )
+
+# Verify the dimensions of our combined dataset
+dim(sports_pop)
+
+# Check whether any observations are missing population data
+sum(is.na(sports_pop$population))
+
+# Examine which population years are being used
+sports_pop |>
+  count(year, population_year) |>
+  knitr::kable()
+```
+
+After joining the two datasets, we have a total of 2,377 observations and 21 variables. 
+For the 280 observations in 2026, we used the 2025 population estimates.
+
+## Sports Betting Handle Per Capita
+
+Given the differences in population across states, we will calculate sports betting handle per capita to compare the level of sports betting activity across markets of different sizes.
+
+```{r}
+# Calculate monthly sports betting handle per capita
+sports_pop <- sports_pop |>
+  mutate(
+    handle_per_capita = handle / population
+  )
+
+# Examine the distribution of monthly handle per capita
+summary(sports_pop$handle_per_capita)
+
+# Calculate the standard deviation
+sd(sports_pop$handle_per_capita, na.rm = TRUE)
+```
 
 # Data Preparation for Modeling
 

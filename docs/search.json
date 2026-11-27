@@ -4,6 +4,20 @@
     "href": "index.html",
     "title": "Forecasting U.S. Sports Betting Activity and State Tax Revenue",
     "section": "",
-    "text": "Introduction\nThe objective of this project is to develop a predictive model for U.S. sports betting activity and use the results to estimate future state tax revenue.\nThis project builds on the work completed in Project 2, where we developed a Shiny application to explore historical sports betting activity across U.S. jurisdictions.\n\n\nData\n\n\nExploratory Data Analysis\n\n\nData Preparation for Modeling\n\n\nTraining and Test Sets\n\n\nModel Evaluation Metric\n\n\nRegression Tree\n\n\nRandom Forest\n\n\nFinal Model Selection\n\n\nTax Revenue Forecasting\n\n\nPrediction Uncertainty\n\n\nConclusions\n\n\nAPI and Docker"
+    "text": "The objective of this project is to develop a predictive model for U.S. sports betting activity and use the results to estimate future state tax revenue.\nThis project builds on the work completed in Project 2, where we developed a Shiny application to explore historical sports betting activity across U.S. jurisdictions."
+  },
+  {
+    "objectID": "index.html#incorporating-population-data",
+    "href": "index.html#incorporating-population-data",
+    "title": "Forecasting U.S. Sports Betting Activity and State Tax Revenue",
+    "section": "Incorporating Population Data",
+    "text": "Incorporating Population Data\nGiven the differences in population across states, we will incorporate population data into our sports betting dataset. This will allow us to analyze sports betting activity on a per-capita basis and make more meaningful comparisons across markets of different sizes.\nSince our population data only extends through 2025, we will use the 2025 population estimates as an approximation for 2026.\n\n# Create a reporting year variable from the monthly date\n# Use 2025 population estimates for observations in 2026\nsports_pop &lt;- sports |&gt;\n  mutate(\n    year = lubridate::year(month),\n    population_year = if_else(year == 2026, 2025, year)\n  ) |&gt;\n\n  # Join sports betting and population data by state and year\n  left_join(\n    population,\n    by = c(\"state\", \"population_year\" = \"year\")\n  )\n\n# Verify the dimensions of our combined dataset\ndim(sports_pop)\n\n[1] 2377   21\n\n# Check whether any observations are missing population data\nsum(is.na(sports_pop$population))\n\n[1] 0\n\n# Examine which population years are being used\nsports_pop |&gt;\n  count(year, population_year) |&gt;\n  knitr::kable()\n\n\n\n\nyear\npopulation_year\nn\n\n\n\n\n2018\n2018\n34\n\n\n2019\n2019\n109\n\n\n2020\n2020\n204\n\n\n2021\n2021\n258\n\n\n2022\n2022\n316\n\n\n2023\n2023\n361\n\n\n2024\n2024\n406\n\n\n2025\n2025\n409\n\n\n2026\n2025\n280\n\n\n\n\n\nAfter joining the two datasets, we have a total of 2,377 observations and 21 variables. For the 280 observations in 2026, we used the 2025 population estimates."
+  },
+  {
+    "objectID": "index.html#sports-betting-handle-per-capita",
+    "href": "index.html#sports-betting-handle-per-capita",
+    "title": "Forecasting U.S. Sports Betting Activity and State Tax Revenue",
+    "section": "Sports Betting Handle Per Capita",
+    "text": "Sports Betting Handle Per Capita\nGiven the differences in population across states, we will calculate sports betting handle per capita to compare the level of sports betting activity across markets of different sizes.\n\n# Calculate monthly sports betting handle per capita\nsports_pop &lt;- sports_pop |&gt;\n  mutate(\n    handle_per_capita = handle / population\n  )\n\n# Examine the distribution of monthly handle per capita\nsummary(sports_pop$handle_per_capita)\n\n    Min.  1st Qu.   Median     Mean  3rd Qu.     Max. \n -0.0845  15.8719  38.2393  48.0281  67.9132 349.3710 \n\n# Calculate the standard deviation\nsd(sports_pop$handle_per_capita, na.rm = TRUE)\n\n[1] 45.17219"
   }
 ]

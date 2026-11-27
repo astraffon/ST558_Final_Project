@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Alfonso Straffon">
-<meta name="dcterms.date" content="2026-01-01">
+<meta name="dcterms.date" content="2026-12-02">
 
 <title>Forecasting U.S. Sports Betting Activity and State Tax Revenue – U.S. Sports Betting and State Tax Revenue Forecasting</title>
 <style>
@@ -24,6 +24,41 @@ ul.task-list{list-style: none;}
 ul.task-list li input[type="checkbox"] {
 width: 0.8em;
 margin: 0 0.8em 0.2em -1em;  vertical-align: middle;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+}
+pre.numberSource { margin-left: 3em; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
 </style>
 
@@ -4011,7 +4046,11 @@ vertical-align: -.125em;
   <ul>
   <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction">Introduction</a></li>
   <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">Data</a></li>
-  <li><a href="#exploratory-data-analysis" id="toc-exploratory-data-analysis" class="nav-link" data-scroll-target="#exploratory-data-analysis">Exploratory Data Analysis</a></li>
+  <li><a href="#exploratory-data-analysis" id="toc-exploratory-data-analysis" class="nav-link" data-scroll-target="#exploratory-data-analysis">Exploratory Data Analysis</a>
+  <ul class="collapse">
+  <li><a href="#incorporating-population-data" id="toc-incorporating-population-data" class="nav-link" data-scroll-target="#incorporating-population-data">Incorporating Population Data</a></li>
+  <li><a href="#sports-betting-handle-per-capita" id="toc-sports-betting-handle-per-capita" class="nav-link" data-scroll-target="#sports-betting-handle-per-capita">Sports Betting Handle Per Capita</a></li>
+  </ul></li>
   <li><a href="#data-preparation-for-modeling" id="toc-data-preparation-for-modeling" class="nav-link" data-scroll-target="#data-preparation-for-modeling">Data Preparation for Modeling</a></li>
   <li><a href="#training-and-test-sets" id="toc-training-and-test-sets" class="nav-link" data-scroll-target="#training-and-test-sets">Training and Test Sets</a></li>
   <li><a href="#model-evaluation-metric" id="toc-model-evaluation-metric" class="nav-link" data-scroll-target="#model-evaluation-metric">Model Evaluation Metric</a></li>
@@ -4047,7 +4086,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">January 1, 2026</p>
+      <p class="date">December 2, 2026</p>
     </div>
   </div>
   
@@ -4066,9 +4105,441 @@ vertical-align: -.125em;
 </section>
 <section id="data" class="level1">
 <h1>Data</h1>
+<p>For this project, we will be using the same data we used in Project 2. The sports betting dataset consists of 2,377 monthly observations across 35 U.S. jurisdictions, covering the period from June 2018 through August 2026. The data was personally collected and compiled from reports published primarily by state gaming regulators.</p>
+<p>The dataset includes sports betting handle, gross gaming revenue, taxable revenue, taxes, promotional deductions, and hold percentages, as well as a breakdown of mobile and retail sports betting activity where available.</p>
+<p>We will also be using annual state population estimates from the U.S. Census Bureau covering the period from 2018 through 2025.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load tidyverse for data manipulation and visualization</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Import the cleaned sports betting data from Project 2</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>sports <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">&quot;data/sports_betting_clean.csv&quot;</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>                   <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Import the cleaned state population data from Project 2</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>population <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">&quot;data/state_population_clean.csv&quot;</span>,</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>                       <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Examine the dimensions of both datasets</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(sports)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 2377   18</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(population)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 408   3</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Examine the variables and their data types</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(sports)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 2,377
+Columns: 18
+$ state                    &lt;chr&gt; &quot;AR&quot;, &quot;AR&quot;, &quot;AR&quot;, &quot;AR&quot;, &quot;AR&quot;, &quot;AR&quot;, &quot;AR&quot;, &quot;AR…
+$ month                    &lt;date&gt; 2019-07-01, 2019-08-01, 2019-09-01, 2019-10-…
+$ handle                   &lt;dbl&gt; 416159.5, 778248.8, 2252195.8, 2216368.7, 297…
+$ handle_mobile            &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…
+$ handle_retail            &lt;dbl&gt; 416159.5, 778248.8, 2252195.8, 2216368.7, 297…
+$ revenue                  &lt;dbl&gt; 76884.59, 58857.74, 183043.58, 380005.77, 181…
+$ revenue_mobile           &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…
+$ revenue_retail           &lt;dbl&gt; 76884.59, 58857.74, 183043.58, 380005.77, 181…
+$ taxable_revenue          &lt;dbl&gt; 76884.59, 58857.74, 183043.58, 380005.77, 181…
+$ taxes                    &lt;dbl&gt; 9994.997, 7651.506, 23795.665, 49400.750, 235…
+$ promos_dedux             &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…
+$ hold_total               &lt;dbl&gt; 18.4747882, 7.5628435, 8.1273385, 17.1454223,…
+$ hold_mobile              &lt;dbl&gt; NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, NA, N…
+$ hold_retail              &lt;dbl&gt; 18.4747882, 7.5628435, 8.1273385, 17.1454223,…
+$ mobile_for_split         &lt;dbl&gt; 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ retail_for_split         &lt;dbl&gt; 416159.5, 778248.8, 2252195.8, 2216368.7, 297…
+$ revenue_mobile_for_split &lt;dbl&gt; 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ revenue_retail_for_split &lt;dbl&gt; 76884.59, 58857.74, 183043.58, 380005.77, 181…</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(population)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 408
+Columns: 3
+$ state      &lt;chr&gt; &quot;AK&quot;, &quot;AK&quot;, &quot;AK&quot;, &quot;AK&quot;, &quot;AK&quot;, &quot;AK&quot;, &quot;AK&quot;, &quot;AK&quot;, &quot;AL&quot;, &quot;AL&quot;,…
+$ year       &lt;dbl&gt; 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2018, 2019,…
+$ population &lt;dbl&gt; 735139, 731545, 732906, 734590, 733659, 734654, 736537, 737…</code></pre>
+</div>
+</div>
 </section>
 <section id="exploratory-data-analysis" class="level1">
 <h1>Exploratory Data Analysis</h1>
+<p>Before fitting our predictive models, we will explore the data to better understand the historical growth and development of sports betting markets across the U.S.</p>
+<p>One important consideration is that states legalized and launched sports betting at different points in time. As a result, our dataset contains markets at different stages of maturity and with different lengths of reporting history.</p>
+<p>We will explore the relationship between sports betting activity, population, mobile betting availability, market maturity, and seasonality. We will also examine historical handle growth, hold percentages, and effective tax rates, given that the ultimate objective of our project is to forecast future state tax revenue.</p>
+<p>This exploratory analysis will help us determine which variables may be appropriate to include in our predictive models.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Count the number of unique sports betting jurisdictions</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="fu">n_distinct</span>(sports<span class="sc">$</span>state)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 35</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Identify the earliest and latest reporting months</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="fu">range</span>(sports<span class="sc">$</span>month)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;2018-06-01&quot; &quot;2026-08-01&quot;</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Identify the years covered by our population dataset</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="fu">range</span>(population<span class="sc">$</span>year)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 2018 2025</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Count the number of monthly observations for each jurisdiction</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>state_summary <span class="ot">&lt;-</span> sports <span class="sc">|&gt;</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(state) <span class="sc">|&gt;</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">observations =</span> <span class="fu">n</span>(),</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">first_month =</span> <span class="fu">min</span>(month),</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">last_month =</span> <span class="fu">max</span>(month),</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">&quot;drop&quot;</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(first_month)</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Display the summary for all jurisdictions</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(state_summary)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">state</th>
+<th style="text-align: right;">observations</th>
+<th style="text-align: left;">first_month</th>
+<th style="text-align: left;">last_month</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">DE</td>
+<td style="text-align: right;">99</td>
+<td style="text-align: left;">2018-06-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NJ</td>
+<td style="text-align: right;">99</td>
+<td style="text-align: left;">2018-06-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NV</td>
+<td style="text-align: right;">99</td>
+<td style="text-align: left;">2018-06-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MS</td>
+<td style="text-align: right;">97</td>
+<td style="text-align: left;">2018-08-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">WV</td>
+<td style="text-align: right;">96</td>
+<td style="text-align: left;">2018-09-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">PA</td>
+<td style="text-align: right;">94</td>
+<td style="text-align: left;">2018-11-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">RI</td>
+<td style="text-align: right;">94</td>
+<td style="text-align: left;">2018-11-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">AR</td>
+<td style="text-align: right;">86</td>
+<td style="text-align: left;">2019-07-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NY</td>
+<td style="text-align: right;">86</td>
+<td style="text-align: left;">2019-07-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">IA</td>
+<td style="text-align: right;">85</td>
+<td style="text-align: left;">2019-08-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">IN</td>
+<td style="text-align: right;">84</td>
+<td style="text-align: left;">2019-09-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">OR</td>
+<td style="text-align: right;">83</td>
+<td style="text-align: left;">2019-10-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NH</td>
+<td style="text-align: right;">81</td>
+<td style="text-align: left;">2019-12-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">IL</td>
+<td style="text-align: right;">78</td>
+<td style="text-align: left;">2020-03-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">MI</td>
+<td style="text-align: right;">78</td>
+<td style="text-align: left;">2020-03-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MT</td>
+<td style="text-align: right;">78</td>
+<td style="text-align: left;">2020-03-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CO</td>
+<td style="text-align: right;">76</td>
+<td style="text-align: left;">2020-05-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">DC</td>
+<td style="text-align: right;">76</td>
+<td style="text-align: left;">2020-05-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">TN</td>
+<td style="text-align: right;">70</td>
+<td style="text-align: left;">2020-11-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">VA</td>
+<td style="text-align: right;">68</td>
+<td style="text-align: left;">2021-01-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">AZ</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: left;">2021-09-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">SD</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: left;">2021-09-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">WY</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: left;">2021-09-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CT</td>
+<td style="text-align: right;">59</td>
+<td style="text-align: left;">2021-10-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">LA</td>
+<td style="text-align: right;">58</td>
+<td style="text-align: left;">2021-11-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MD</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: left;">2021-12-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">KS</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: left;">2022-09-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MA</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: left;">2023-01-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">OH</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: left;">2023-01-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NE</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: left;">2023-06-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">KY</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: left;">2023-09-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">ME</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: left;">2023-11-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">VT</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: left;">2024-01-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NC</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: left;">2024-03-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">MO</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: left;">2025-12-01</td>
+<td style="text-align: left;">2026-08-01</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<section id="incorporating-population-data" class="level2">
+<h2 class="anchored" data-anchor-id="incorporating-population-data">Incorporating Population Data</h2>
+<p>Given the differences in population across states, we will incorporate population data into our sports betting dataset. This will allow us to analyze sports betting activity on a per-capita basis and make more meaningful comparisons across markets of different sizes.</p>
+<p>Since our population data only extends through 2025, we will use the 2025 population estimates as an approximation for 2026.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Create a reporting year variable from the monthly date</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Use 2025 population estimates for observations in 2026</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>sports_pop <span class="ot">&lt;-</span> sports <span class="sc">|&gt;</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">year =</span> lubridate<span class="sc">::</span><span class="fu">year</span>(month),</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">population_year =</span> <span class="fu">if_else</span>(year <span class="sc">==</span> <span class="dv">2026</span>, <span class="dv">2025</span>, year)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Join sports betting and population data by state and year</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    population,</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;state&quot;</span>, <span class="st">&quot;population_year&quot;</span> <span class="ot">=</span> <span class="st">&quot;year&quot;</span>)</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Verify the dimensions of our combined dataset</span></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(sports_pop)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 2377   21</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Check whether any observations are missing population data</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(sports_pop<span class="sc">$</span>population))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Examine which population years are being used</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>sports_pop <span class="sc">|&gt;</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(year, population_year) <span class="sc">|&gt;</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">year</th>
+<th style="text-align: right;">population_year</th>
+<th style="text-align: right;">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">2018</td>
+<td style="text-align: right;">2018</td>
+<td style="text-align: right;">34</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2019</td>
+<td style="text-align: right;">2019</td>
+<td style="text-align: right;">109</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2020</td>
+<td style="text-align: right;">2020</td>
+<td style="text-align: right;">204</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2021</td>
+<td style="text-align: right;">2021</td>
+<td style="text-align: right;">258</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2022</td>
+<td style="text-align: right;">2022</td>
+<td style="text-align: right;">316</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2023</td>
+<td style="text-align: right;">2023</td>
+<td style="text-align: right;">361</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2024</td>
+<td style="text-align: right;">2024</td>
+<td style="text-align: right;">406</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2025</td>
+<td style="text-align: right;">2025</td>
+<td style="text-align: right;">409</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">2026</td>
+<td style="text-align: right;">2025</td>
+<td style="text-align: right;">280</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>After joining the two datasets, we have a total of 2,377 observations and 21 variables. For the 280 observations in 2026, we used the 2025 population estimates.</p>
+</section>
+<section id="sports-betting-handle-per-capita" class="level2">
+<h2 class="anchored" data-anchor-id="sports-betting-handle-per-capita">Sports Betting Handle Per Capita</h2>
+<p>Given the differences in population across states, we will calculate sports betting handle per capita to compare the level of sports betting activity across markets of different sizes.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Calculate monthly sports betting handle per capita</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>sports_pop <span class="ot">&lt;-</span> sports_pop <span class="sc">|&gt;</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">handle_per_capita =</span> handle <span class="sc">/</span> population</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Examine the distribution of monthly handle per capita</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(sports_pop<span class="sc">$</span>handle_per_capita)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>    Min.  1st Qu.   Median     Mean  3rd Qu.     Max. 
+ -0.0845  15.8719  38.2393  48.0281  67.9132 349.3710 </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Calculate the standard deviation</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sd</span>(sports_pop<span class="sc">$</span>handle_per_capita, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 45.17219</code></pre>
+</div>
+</div>
+</section>
 </section>
 <section id="data-preparation-for-modeling" class="level1">
 <h1>Data Preparation for Modeling</h1>
