@@ -1,0 +1,40 @@
+---
+title: "Forecasting U.S. Sports Betting Activity and State Tax Revenue"
+author: "Alfonso Straffon"
+date: "Fall 2026"
+format: html
+---
+
+# Introduction
+
+The objective of this project is to develop a predictive model for
+U.S. sports betting activity and use the results to estimate future
+state tax revenue.
+
+This project builds on the work completed in Project 2, where we
+developed a Shiny application to explore historical sports betting
+activity across U.S. jurisdictions.
+
+# Data
+
+# Exploratory Data Analysis
+
+# Data Preparation for Modeling
+
+# Training and Test Sets
+
+# Model Evaluation Metric
+
+# Regression Tree
+
+# Random Forest
+
+# Final Model Selection
+
+# Tax Revenue Forecasting
+
+# Prediction Uncertainty
+
+# Conclusions
+
+# API and Docker

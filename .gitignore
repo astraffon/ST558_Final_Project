@@ -49,7 +49,7 @@ po/*~
 # RStudio Connect folder
 rsconnect/
 
-# compiled code 
+# compiled code
 src/*.o
 src/*.so
 src/*.dll
@@ -60,3 +60,4 @@ src/*.dll
 
 # Quarto temporary files
 /.quarto/
+**/*.quarto_ipynb
