@@ -53,3 +53,10 @@ rsconnect/
 src/*.o
 src/*.so
 src/*.dll
+
+# Docker image files
+*.tar
+*.tar.gz
+
+# Quarto temporary files
+/.quarto/
