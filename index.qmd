@@ -128,6 +128,68 @@ summary(sports_pop$handle_per_capita)
 # Calculate the standard deviation
 sd(sports_pop$handle_per_capita, na.rm = TRUE)
 ```
+## Incorporating Market Structure Data
+
+In addition to population, we want to take into account the regulatory
+structure of each sports betting market. We have classified mobile
+sports betting markets into four categories: None, Exclusive,
+Restricted, and Competitive. Our dataset also accounts for changes
+in market structure over time.
+
+```{r}
+
+# Load readxl to import Excel files
+library(readxl)
+
+# Import the market structure dataset
+market_structure <- read_excel("data/state_market_structure.xlsx")
+
+# Examine the dimensions of the dataset
+dim(market_structure)
+
+# Examine the variables and their data types
+glimpse(market_structure)
+
+# Count the number of unique jurisdictions
+n_distinct(market_structure$state)
+
+# Display the historical market structure classifications
+market_structure |>
+  select(state, effective_month, mobile_market_structure) |>
+  knitr::kable()
+
+# Convert date-time variables to Date variables
+market_structure <- market_structure |>
+  mutate(
+    effective_month = as.Date(effective_month),
+    first_reporting_month = as.Date(first_reporting_month),
+    first_positive_mobile = as.Date(first_positive_mobile),
+    first_positive_retail = as.Date(first_positive_retail)
+  )
+
+# Join the sports betting and market structure datasets
+# Match each state and reporting month to the most recent
+# effective market structure as of that month
+sports_market <- sports_pop |>
+  left_join(
+    market_structure,
+    by = join_by(state, closest(month >= effective_month)),
+    relationship = "many-to-one"
+  )
+
+# Examine the dimensions of the combined dataset
+dim(sports_market)
+
+# Check for missing market structure classifications
+sum(is.na(sports_market$mobile_market_structure))
+
+# Count monthly observations by market structure
+sports_market |>
+  count(mobile_market_structure) |>
+  knitr::kable()
+
+```
+After joining the three datasets, we have a total of 2,377 observations and 28 variables. Approximately 60% of our monthly observations correspond to competitive mobile sports betting markets. All observations have been assigned a market structure classification.
 
 # Data Preparation for Modeling
 

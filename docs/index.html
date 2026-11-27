@@ -4050,6 +4050,7 @@ vertical-align: -.125em;
   <ul class="collapse">
   <li><a href="#incorporating-population-data" id="toc-incorporating-population-data" class="nav-link" data-scroll-target="#incorporating-population-data">Incorporating Population Data</a></li>
   <li><a href="#sports-betting-handle-per-capita" id="toc-sports-betting-handle-per-capita" class="nav-link" data-scroll-target="#sports-betting-handle-per-capita">Sports Betting Handle Per Capita</a></li>
+  <li><a href="#incorporating-market-structure-data" id="toc-incorporating-market-structure-data" class="nav-link" data-scroll-target="#incorporating-market-structure-data">Incorporating Market Structure Data</a></li>
   </ul></li>
   <li><a href="#data-preparation-for-modeling" id="toc-data-preparation-for-modeling" class="nav-link" data-scroll-target="#data-preparation-for-modeling">Data Preparation for Modeling</a></li>
   <li><a href="#training-and-test-sets" id="toc-training-and-test-sets" class="nav-link" data-scroll-target="#training-and-test-sets">Training and Test Sets</a></li>
@@ -4539,6 +4540,375 @@ $ population &lt;dbl&gt; 735139, 731545, 732906, 734590, 733659, 734654, 736537,
 <pre><code>[1] 45.17219</code></pre>
 </div>
 </div>
+</section>
+<section id="incorporating-market-structure-data" class="level2">
+<h2 class="anchored" data-anchor-id="incorporating-market-structure-data">Incorporating Market Structure Data</h2>
+<p>In addition to population, we want to take into account the regulatory structure of each sports betting market. We have classified mobile sports betting markets into four categories: None, Exclusive, Restricted, and Competitive. Our dataset also accounts for changes in market structure over time.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load readxl to import Excel files</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(readxl)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Import the market structure dataset</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>market_structure <span class="ot">&lt;-</span> <span class="fu">read_excel</span>(<span class="st">&quot;data/state_market_structure.xlsx&quot;</span>)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Examine the dimensions of the dataset</span></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(market_structure)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 51  7</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Examine the variables and their data types</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(market_structure)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 51
+Columns: 7
+$ state                   &lt;chr&gt; &quot;AR&quot;, &quot;AR&quot;, &quot;AZ&quot;, &quot;CO&quot;, &quot;CT&quot;, &quot;DC&quot;, &quot;DC&quot;, &quot;DE&quot;…
+$ effective_month         &lt;dttm&gt; 2019-07-01, 2022-03-01, 2021-09-01, 2020-05-0…
+$ mobile_market_structure &lt;chr&gt; &quot;None&quot;, &quot;Restricted&quot;, &quot;Competitive&quot;, &quot;Competit…
+$ first_reporting_month   &lt;dttm&gt; 2019-07-01, 2019-07-01, 2021-09-01, 2020-05-0…
+$ first_positive_mobile   &lt;dttm&gt; 2022-03-01, 2022-03-01, 2021-09-01, 2020-05-0…
+$ first_positive_retail   &lt;dttm&gt; 2019-07-01, 2019-07-01, 2021-09-01, 2020-07-0…
+$ primary_model_include   &lt;lgl&gt; TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, TR…</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Count the number of unique jurisdictions</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="fu">n_distinct</span>(market_structure<span class="sc">$</span>state)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 35</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Display the historical market structure classifications</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>market_structure <span class="sc">|&gt;</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(state, effective_month, mobile_market_structure) <span class="sc">|&gt;</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">state</th>
+<th style="text-align: left;">effective_month</th>
+<th style="text-align: left;">mobile_market_structure</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">AR</td>
+<td style="text-align: left;">2019-07-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">AR</td>
+<td style="text-align: left;">2022-03-01</td>
+<td style="text-align: left;">Restricted</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">AZ</td>
+<td style="text-align: left;">2021-09-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CO</td>
+<td style="text-align: left;">2020-05-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CT</td>
+<td style="text-align: left;">2021-10-01</td>
+<td style="text-align: left;">Restricted</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">DC</td>
+<td style="text-align: left;">2020-05-01</td>
+<td style="text-align: left;">Exclusive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">DC</td>
+<td style="text-align: left;">2024-07-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">DE</td>
+<td style="text-align: left;">2018-06-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">DE</td>
+<td style="text-align: left;">2024-01-01</td>
+<td style="text-align: left;">Exclusive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">IA</td>
+<td style="text-align: left;">2019-08-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">IL</td>
+<td style="text-align: left;">2020-03-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">IL</td>
+<td style="text-align: left;">2020-06-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">IN</td>
+<td style="text-align: left;">2019-09-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">IN</td>
+<td style="text-align: left;">2019-10-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">KS</td>
+<td style="text-align: left;">2022-09-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">KY</td>
+<td style="text-align: left;">2023-09-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">LA</td>
+<td style="text-align: left;">2021-11-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">LA</td>
+<td style="text-align: left;">2022-01-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">MA</td>
+<td style="text-align: left;">2023-01-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MA</td>
+<td style="text-align: left;">2023-03-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">MD</td>
+<td style="text-align: left;">2021-12-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MD</td>
+<td style="text-align: left;">2022-11-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">ME</td>
+<td style="text-align: left;">2023-11-01</td>
+<td style="text-align: left;">Restricted</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MI</td>
+<td style="text-align: left;">2020-03-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">MI</td>
+<td style="text-align: left;">2021-01-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MO</td>
+<td style="text-align: left;">2025-12-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">MS</td>
+<td style="text-align: left;">2018-08-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MT</td>
+<td style="text-align: left;">2020-03-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NC</td>
+<td style="text-align: left;">2024-03-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NE</td>
+<td style="text-align: left;">2023-06-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NH</td>
+<td style="text-align: left;">2019-12-01</td>
+<td style="text-align: left;">Exclusive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NJ</td>
+<td style="text-align: left;">2018-06-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NJ</td>
+<td style="text-align: left;">2018-08-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NV</td>
+<td style="text-align: left;">2018-06-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NY</td>
+<td style="text-align: left;">2019-07-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NY</td>
+<td style="text-align: left;">2022-01-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">OH</td>
+<td style="text-align: left;">2023-01-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">OR</td>
+<td style="text-align: left;">2019-10-01</td>
+<td style="text-align: left;">Exclusive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">PA</td>
+<td style="text-align: left;">2018-11-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">PA</td>
+<td style="text-align: left;">2019-05-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">RI</td>
+<td style="text-align: left;">2018-11-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">RI</td>
+<td style="text-align: left;">2019-09-01</td>
+<td style="text-align: left;">Exclusive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">SD</td>
+<td style="text-align: left;">2021-09-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">TN</td>
+<td style="text-align: left;">2020-11-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">VA</td>
+<td style="text-align: left;">2021-01-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">VT</td>
+<td style="text-align: left;">2024-01-01</td>
+<td style="text-align: left;">Restricted</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">WV</td>
+<td style="text-align: left;">2018-09-01</td>
+<td style="text-align: left;">None</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">WV</td>
+<td style="text-align: left;">2018-12-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">WV</td>
+<td style="text-align: left;">2019-04-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">WV</td>
+<td style="text-align: left;">2019-08-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">WY</td>
+<td style="text-align: left;">2021-09-01</td>
+<td style="text-align: left;">Competitive</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Convert date-time variables to Date variables</span></span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>market_structure <span class="ot">&lt;-</span> market_structure <span class="sc">|&gt;</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">effective_month =</span> <span class="fu">as.Date</span>(effective_month),</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">first_reporting_month =</span> <span class="fu">as.Date</span>(first_reporting_month),</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">first_positive_mobile =</span> <span class="fu">as.Date</span>(first_positive_mobile),</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">first_positive_retail =</span> <span class="fu">as.Date</span>(first_positive_retail)</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Join the sports betting and market structure datasets</span></span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Match each state and reporting month to the most recent</span></span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a><span class="co"># effective market structure as of that month</span></span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>sports_market <span class="ot">&lt;-</span> sports_pop <span class="sc">|&gt;</span></span>
+<span id="cb32-14"><a href="#cb32-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(</span>
+<span id="cb32-15"><a href="#cb32-15" aria-hidden="true" tabindex="-1"></a>    market_structure,</span>
+<span id="cb32-16"><a href="#cb32-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">by =</span> <span class="fu">join_by</span>(state, <span class="fu">closest</span>(month <span class="sc">&gt;=</span> effective_month)),</span>
+<span id="cb32-17"><a href="#cb32-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">relationship =</span> <span class="st">&quot;many-to-one&quot;</span></span>
+<span id="cb32-18"><a href="#cb32-18" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb32-19"><a href="#cb32-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-20"><a href="#cb32-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Examine the dimensions of the combined dataset</span></span>
+<span id="cb32-21"><a href="#cb32-21" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(sports_market)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 2377   28</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Check for missing market structure classifications</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">is.na</span>(sports_market<span class="sc">$</span>mobile_market_structure))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Count monthly observations by market structure</span></span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>sports_market <span class="sc">|&gt;</span></span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(mobile_market_structure) <span class="sc">|&gt;</span></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">mobile_market_structure</th>
+<th style="text-align: right;">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Competitive</td>
+<td style="text-align: right;">1415</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Exclusive</td>
+<td style="text-align: right;">330</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">None</td>
+<td style="text-align: right;">453</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Restricted</td>
+<td style="text-align: right;">179</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>After joining the three datasets, we have a total of 2,377 observations and 28 variables. Approximately 60% of our monthly observations correspond to competitive mobile sports betting markets. All observations have been assigned a market structure classification.</p>
 </section>
 </section>
 <section id="data-preparation-for-modeling" class="level1">
