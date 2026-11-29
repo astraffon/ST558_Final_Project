@@ -191,6 +191,118 @@ sports_market |>
 ```
 After joining the three datasets, we have a total of 2,377 observations and 28 variables. Approximately 60% of our monthly observations correspond to competitive mobile sports betting markets. All observations have been assigned a market structure classification.
 
+For purposes of our predictive models, we will exclude Nevada and Washington, D.C. The large number of tourists visiting Nevada and the number of daily commuters entering Washington, D.C. can skew our per-capita figures. Additionally, Nevada is a mature sports betting market that predates the overturning of PASPA in 2018, making it less suitable for our analysis of market growth and maturity. However, given the maturity of Nevada's sports betting market, we will retain its historical data to help us better understand seasonality in sports betting activity.
+
+## Market Maturity
+
+Given that sports betting markets have launched at different points in time, we want to take into account the maturity of each market. We will distinguish between the number of months since a market first started reporting sports betting activity and the number of months since it first started reporting mobile sports betting activity.
+
+```{r}
+# Create variables to account for market maturity
+sports_market <- sports_market |>
+  mutate(
+    # Calculate the number of months since initial launch
+    months_since_launch =
+      (lubridate::year(month) -
+         lubridate::year(first_reporting_month)) * 12 +
+      lubridate::month(month) -
+      lubridate::month(first_reporting_month),
+
+    # Calculate the number of months since mobile launch
+    # Assign NA if mobile betting has not yet launched
+    months_since_mobile_launch = if_else(
+      month >= first_positive_mobile,
+      (lubridate::year(month) -
+         lubridate::year(first_positive_mobile)) * 12 +
+      lubridate::month(month) -
+      lubridate::month(first_positive_mobile),
+      NA_real_
+    ),
+
+    # Create a categorical variable for the launch month
+    launch_month = factor(
+      lubridate::month(first_reporting_month),
+      levels = 1:12,
+      labels = month.abb
+    )
+  )
+
+# Verify the dimensions of our dataset
+dim(sports_market)
+
+# Examine the distribution of market maturity
+summary(sports_market$months_since_launch)
+summary(sports_market$months_since_mobile_launch)
+
+# Examine the launch months of the different markets
+sports_market |>
+  distinct(state, launch_month) |>
+  count(launch_month) |>
+  knitr::kable()
+```
+We have also identified the inaugural months of both retail or mobile sports betting markets and the introduction of mobile sports betting in existing markets. Handle during these months may not be representative of normal betting activity, either because markets were operational for only part of the month or because of aggressive promotional spending by operators. We will retain these observations but take these factors into consideration when preparing our predictive models.
+
+
+```{r}
+# Identify inaugural months for sports betting and mobile betting
+sports_market <- sports_market |>
+  mutate(
+    inaugural_month = month == first_reporting_month,
+    inaugural_mobile_month = !is.na(first_positive_mobile) &
+      month == first_positive_mobile
+  )
+
+# Verify the dimensions of our dataset
+dim(sports_market)
+
+# Count inaugural months
+sum(sports_market$inaugural_month)
+sum(sports_market$inaugural_mobile_month)
+```
+## Distribution Channels
+
+We also want to distinguish between markets that offer retail sports betting, mobile sports betting, or both. Given that some states introduced mobile and retail sports betting at different points in time, our classification will account for changes in the availability of these distribution channels over time.
+
+```{r}
+# Create a categorical variable for distribution channels
+# Use the first reported activity dates to determine
+# which channels were available during each month
+sports_market <- sports_market |>
+  mutate(
+    distribution_channel = case_when(
+      # Account for West Virginia's temporary mobile suspension
+      state == "WV" &
+        month >= as.Date("2019-04-01") &
+        month <= as.Date("2019-07-01") ~ "Retail",
+
+      # Both mobile and retail have launched
+      month >= first_positive_mobile &
+        month >= first_positive_retail ~ "Both",
+
+      # Only mobile has launched
+      month >= first_positive_mobile ~ "Mobile",
+
+      # Only retail has launched
+      month >= first_positive_retail ~ "Retail",
+
+      # Reporting history is insufficient
+      TRUE ~ NA_character_
+    ),
+
+    # Convert distribution channel to a categorical variable
+    distribution_channel = factor(distribution_channel)
+  )
+
+# Verify the dimensions of our dataset
+dim(sports_market)
+
+# Count observations by distribution channel
+sports_market |>
+  count(distribution_channel) |>
+  knitr::kable()
+```
+The 19 observations without a distribution channel classification correspond to Nevada between June 2018 and December 2019, prior to Nevada reporting mobile and retail handle separately. Since Nevada will not be included in our predictive models, we will leave these observations unchanged.
+
 # Data Preparation for Modeling
 
 # Training and Test Sets
