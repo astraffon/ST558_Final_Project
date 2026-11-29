@@ -76,6 +76,8 @@ state_summary <- sports |>
 knitr::kable(state_summary)
 ```
 
+As expected, there are considerable differences in the length of reporting history across states. While Delaware, New Jersey and Nevada have 99 monthly observations, Missouri, which launched sports betting in December 2025, has only nine observations. These differences will need to be taken into consideration when examining historical market growth and maturity.
+
 ## Incorporating Population Data
 Given the differences in population across states, we will incorporate population data into our sports betting dataset. This will allow us to analyze sports betting activity on a per-capita basis and make more meaningful comparisons across markets of different sizes.
 
@@ -128,6 +130,9 @@ summary(sports_pop$handle_per_capita)
 # Calculate the standard deviation
 sd(sports_pop$handle_per_capita, na.rm = TRUE)
 ```
+
+We observe considerable variability in monthly sports betting handle per capita, with a mean of approximately $48 and a median of $38. The standard deviation of approximately $45 also highlights the dispersion in our observations. Some of this variability may be attributable to differences in market maturity, regulatory market structure, distribution channels and seasonality, which we will examine further.
+
 ## Incorporating Market Structure Data
 
 In addition to population, we want to take into account the regulatory
@@ -240,6 +245,9 @@ sports_market |>
   count(launch_month) |>
   knitr::kable()
 ```
+
+We observe that 12 of the 35 jurisdictions in our dataset first started reporting sports betting activity in either September or November. Given the seasonality of the U.S. sports calendar, the timing of market launches may influence the level of betting activity observed during the initial months of operations.
+
 We have also identified the inaugural months of both retail or mobile sports betting markets and the introduction of mobile sports betting in existing markets. Handle during these months may not be representative of normal betting activity, either because markets were operational for only part of the month or because of aggressive promotional spending by operators. We will retain these observations but take these factors into consideration when preparing our predictive models.
 
 
@@ -302,6 +310,656 @@ sports_market |>
   knitr::kable()
 ```
 The 19 observations without a distribution channel classification correspond to Nevada between June 2018 and December 2019, prior to Nevada reporting mobile and retail handle separately. Since Nevada will not be included in our predictive models, we will leave these observations unchanged.
+
+## Seasonality in Sports Betting
+
+Given the seasonality of the U.S. sports calendar, we expect sports betting activity to vary considerably throughout the year. To better understand these seasonal patterns, we will incorporate an additional dataset containing historical monthly sports betting handle and revenue in Nevada from January 1988 through September 2026. Given the maturity of Nevada's sports betting market, this dataset will allow us to examine seasonality over a much longer period and determine whether these patterns have changed over time. We will also retain revenue data in order to examine historical hold percentages.
+
+```{r}
+# Import historical Nevada sports betting data
+nevada_history <- read_csv(
+  "data/nevada_historical_handle.csv",
+  show_col_types = FALSE
+)
+
+# Examine the dimensions and variable types
+dim(nevada_history)
+glimpse(nevada_history)
+
+# Identify the earliest and latest reporting months
+range(nevada_history$month)
+
+# Check for missing values
+sum(is.na(nevada_history))
+
+# Calculate monthly hold percentages
+nevada_history <- nevada_history |>
+  mutate(
+    hold_total = (revenue / handle) * 100
+  )
+
+# Examine historical hold percentages
+summary(nevada_history$hold_total)
+
+# Examine historical monthly sports betting handle in Nevada
+nevada_history |>
+  ggplot(aes(x = month, y = handle / 1000000)) +
+  geom_line(color = "steelblue") +
+  labs(
+    title = "Historical Sports Betting Handle - Nevada",
+    x = "Reporting Month",
+    y = "Handle ($ Millions)"
+  ) +
+  theme_minimal()
+```
+The historical data for Nevada shows a recurring seasonal pattern in sports betting activity despite the significant growth in handle over time. We can also clearly observe the impact of COVID in 2020 and the subsequent recovery in 2021 and 2022. Given the differences in annual handle over time, we will calculate the percentage of annual handle attributable to each calendar month to better understand seasonality.
+```{r}
+# Calculate the percentage of annual handle attributable to each month
+nevada_seasonality <- nevada_history |>
+  mutate(
+    year = lubridate::year(month),
+    calendar_month = factor(
+      lubridate::month(month),
+      levels = 1:12,
+      labels = month.abb
+    )
+  ) |>
+  group_by(year) |>
+
+  # Retain only complete calendar years
+  filter(n() == 12) |>
+
+  # Calculate annual handle and each month's percentage
+  mutate(
+    annual_handle = sum(handle),
+    monthly_share = (handle / annual_handle) * 100
+  ) |>
+  ungroup()
+
+# Examine the dimensions of the new dataset
+dim(nevada_seasonality)
+
+# Examine the distribution of monthly shares
+summary(nevada_seasonality$monthly_share)
+
+# Examine the distribution of monthly shares by calendar month
+nevada_seasonality |>
+  ggplot(aes(x = calendar_month, y = monthly_share)) +
+  geom_boxplot(fill = "steelblue", alpha = 0.6) +
+
+  # Add a reference line representing an equal monthly share
+  geom_hline(
+    yintercept = 100 / 12,
+    linetype = "dashed",
+    color = "red"
+  ) +
+  labs(
+    title = "Historical Sports Betting Seasonality - Nevada",
+    subtitle = "1988–2025",
+    x = "Calendar Month",
+    y = "Percentage of Annual Handle"
+  ) +
+  theme_minimal()
+```
+As expected, sports betting activity tends to be higher between September and January, coinciding with the NFL and college football seasons. Activity tends to be lower between April and August, with July generally accounting for the smallest percentage of annual handle. While these seasonal patterns are evident throughout our historical dataset, we also want to examine whether they have changed over time.
+
+### Changes in Seasonality Over Time
+
+Given changes in the U.S. sports calendar, the availability of mobile sports betting and the types of products offered by operators, we want to examine whether seasonal patterns have changed over time. We will compare three historical periods, excluding 2020 and 2021 given the impact of COVID on sports betting activity.
+
+```{r}
+# Compare seasonal patterns across three historical periods
+nevada_seasonality |>
+  mutate(
+    # Classify observations into historical periods
+    period = case_when(
+      year <= 2001 ~ "1988-2001",
+      year <= 2019 ~ "2002-2019",
+      year >= 2022 ~ "2022-2025",
+      TRUE ~ "2020-2021"
+    )
+  ) |>
+
+  # Exclude COVID and the immediate recovery period
+  filter(period != "2020-2021") |>
+
+  # Group observations by historical period and calendar month
+  group_by(period, calendar_month) |>
+
+  # Calculate the average monthly share for each period
+  summarise(
+    average_share = mean(monthly_share),
+    .groups = "drop"
+  ) |>
+
+  # Visualize differences in seasonality across periods
+  ggplot(aes(
+    x = calendar_month,
+    y = average_share,
+    color = period,
+    group = period
+  )) +
+  geom_line() +
+  geom_point() +
+
+  # Add a reference line representing an equal monthly share
+  geom_hline(
+    yintercept = 100 / 12,
+    linetype = "dashed"
+  ) +
+  labs(
+    title = "Evolution of Sports Betting Seasonality - Nevada",
+    x = "Calendar Month",
+    y = "Average Percentage of Annual Handle",
+    color = "Historical Period"
+  ) +
+  theme_minimal()
+```
+While the general seasonal pattern has remained relatively consistent over time, we can observe a somewhat less pronounced seasonality in the 2022–2025 period. This may be attributable in part to improvements in mobile sports betting offerings, including wider betting menus, same-game parlays and in-play betting. Basketball, particularly the NBA, may have benefited from these developments. Additionally, following the expansion of legalized sports betting across the U.S., some of the betting activity that historically took place in Nevada may now be taking place in bettors' home states. While our dataset does not allow us to isolate the impact of these factors, more recent seasonal patterns may be more representative of the current sports betting environment.
+
+### Seasonality Across Different Markets
+
+Given some of the unique characteristics of Nevada's sports betting market, we will also examine seasonality in New Jersey, Pennsylvania and New York. All four states offer competitive mobile sports betting markets. We will compare their seasonal patterns over the 2022–2025 period to determine whether the patterns observed in Nevada are representative of other markets.
+
+```{r}
+# Compare seasonality across four sports betting markets
+sports_market |>
+
+  # Select the four states and the historical period
+  filter(
+    state %in% c("NV", "NJ", "PA", "NY"),
+    year >= 2022,
+    year <= 2025
+  ) |>
+
+  # Create a categorical variable for the calendar month
+  mutate(
+    calendar_month = factor(
+      lubridate::month(month),
+      levels = 1:12,
+      labels = month.abb
+    )
+  ) |>
+
+  # Group observations by state and year
+  group_by(state, year) |>
+
+  # Retain only complete calendar years with reported handle
+  filter(
+    n() == 12,
+    n_distinct(month) == 12,
+    all(!is.na(handle))
+  ) |>
+
+  # Calculate annual handle and monthly shares
+  mutate(
+    annual_handle = sum(handle),
+    monthly_share = (handle / annual_handle) * 100
+  ) |>
+  ungroup() |>
+
+  # Calculate average monthly shares for each state
+  group_by(state, calendar_month) |>
+  summarise(
+    average_share = mean(monthly_share),
+    .groups = "drop"
+  ) |>
+
+  # Visualize seasonal patterns across states
+  ggplot(aes(
+    x = calendar_month,
+    y = average_share,
+    color = state,
+    group = state
+  )) +
+  geom_line() +
+  geom_point() +
+  geom_hline(
+    yintercept = 100 / 12,
+    linetype = "dashed"
+  ) +
+  labs(
+    title = "Sports Betting Seasonality Across Markets",
+    subtitle = "2022–2025",
+    x = "Calendar Month",
+    y = "Average Percentage of Annual Handle",
+    color = "State"
+  ) +
+  theme_minimal()
+```
+Despite some of the unique characteristics of Nevada's sports betting market, we observe very similar seasonal patterns across all four states during the 2022–2025 period. While there are some differences in the percentage of annual handle attributable to individual months, the general seasonal pattern is consistent across markets. Based on my previous observations of retail sports betting data, similar seasonal patterns are also evident in retail markets. These observations suggest that a common seasonal adjustment may be appropriate when forecasting sports betting activity across states, regardless of their distribution channels.
+
+## Market Maturity and Growth
+
+Given that one of the objectives of this project is to forecast sports betting activity in newly legalized markets, we want to better understand how markets develop following their launch. We will first examine how sports betting handle per capita evolves during the first three years following the introduction of mobile sports betting. We will also examine whether growth patterns differ depending on the regulatory structure of these markets.
+
+```{r}
+# Examine typical market growth following mobile launch
+sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Retain the first 36 months of mobile sports betting
+  filter(
+    months_since_mobile_launch >= 0,
+    months_since_mobile_launch <= 35
+  ) |>
+
+  # Group observations by market maturity
+  group_by(months_since_mobile_launch) |>
+
+  # Calculate the median and interquartile range
+  summarise(
+    median_handle = median(handle_per_capita, na.rm = TRUE),
+    lower_quartile = quantile(handle_per_capita, 0.25, na.rm = TRUE),
+    upper_quartile = quantile(handle_per_capita, 0.75, na.rm = TRUE),
+    observations = sum(!is.na(handle_per_capita)),
+    .groups = "drop"
+  ) |>
+
+  # Visualize the typical market growth pattern
+  ggplot(aes(x = months_since_mobile_launch)) +
+
+  # Display the middle 50% of observations
+  geom_ribbon(
+    aes(ymin = lower_quartile, ymax = upper_quartile),
+    fill = "steelblue",
+    alpha = 0.2
+  ) +
+
+  # Display the median
+  geom_line(
+    aes(y = median_handle),
+    color = "steelblue",
+    linewidth = 1
+  ) +
+  labs(
+    title = "Sports Betting Market Growth Following Mobile Launch",
+    subtitle = "Median and Interquartile Range",
+    x = "Months Since Mobile Launch",
+    y = "Monthly Handle Per Capita ($)"
+  ) +
+  theme_minimal()
+```
+Despite the variability across markets, we observe a general increase in median sports betting handle per capita during the first three years following the introduction of mobile sports betting. We also observe greater dispersion across markets as they develop. There does not appear to be a clear indication that markets have reached maturity by the end of their third year. Given the seasonality of sports betting activity, we will also examine these growth patterns after adjusting for seasonality.
+
+### Seasonally Adjusted Market Growth
+
+Based on our earlier analysis of seasonality, we will use Nevada's seasonal patterns during the 2022–2025 period to calculate seasonal adjustment factors. By adjusting monthly handle per capita for seasonality, we hope to better isolate the growth associated with market maturity.
+
+```{r}
+# Calculate seasonal adjustment factors using recent Nevada data
+seasonal_factors <- nevada_seasonality |>
+
+  # Retain the most recent four complete calendar years
+  filter(year >= 2022, year <= 2025) |>
+
+  # Group observations by calendar month
+  group_by(calendar_month) |>
+
+  # Calculate the average monthly share of annual handle
+  summarise(
+    average_share = mean(monthly_share),
+    .groups = "drop"
+  ) |>
+
+  # Calculate the seasonal adjustment factor
+  mutate(
+    seasonal_factor = average_share / (100 / 12)
+  )
+
+# Display our seasonal adjustment factors
+knitr::kable(seasonal_factors, digits = 4)
+```
+We calculate our seasonal adjustment factors by dividing each month's average percentage of annual handle by 8.33%, which represents an equal distribution of handle across all 12 months. A seasonal factor greater than 1 indicates a historically stronger month, while a factor below 1 indicates a historically weaker month.
+
+```{r}
+# Incorporate seasonal adjustment factors into our main dataset
+sports_market <- sports_market |>
+  mutate(
+    # Create a categorical variable for the reporting month
+    calendar_month = factor(
+      lubridate::month(month),
+      levels = 1:12,
+      labels = month.abb
+    )
+  ) |>
+
+  # Join the seasonal factors by calendar month
+  left_join(
+    seasonal_factors |> select(calendar_month, seasonal_factor),
+    by = "calendar_month",
+    relationship = "many-to-one"
+  ) |>
+
+  # Calculate seasonally adjusted handle per capita
+  mutate(
+    handle_per_capita_adjusted =
+      handle_per_capita / seasonal_factor
+  )
+
+# Verify the dimensions of our dataset
+dim(sports_market)
+
+# Check for missing seasonal factors
+sum(is.na(sports_market$seasonal_factor))
+
+# Examine seasonally adjusted handle per capita
+summary(sports_market$handle_per_capita_adjusted)
+```
+We have incorporated these seasonal adjustment factors into our main dataset and calculated seasonally adjusted handle per capita. For purposes of this exploratory analysis, we will apply the same seasonal factors across all markets and historical periods. This should allow us to better distinguish growth associated with market maturity from fluctuations associated with the sports calendar.
+
+```{r}
+# Examine market growth after adjusting for seasonality
+sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Retain the first 36 months of mobile sports betting
+  filter(
+    months_since_mobile_launch >= 0,
+    months_since_mobile_launch <= 35
+  ) |>
+
+  # Group observations by market maturity
+  group_by(months_since_mobile_launch) |>
+
+  # Calculate the median and interquartile range
+  summarise(
+    median_handle = median(
+      handle_per_capita_adjusted, na.rm = TRUE
+    ),
+    lower_quartile = quantile(
+      handle_per_capita_adjusted, 0.25, na.rm = TRUE
+    ),
+    upper_quartile = quantile(
+      handle_per_capita_adjusted, 0.75, na.rm = TRUE
+    ),
+    observations = sum(!is.na(handle_per_capita_adjusted)),
+    .groups = "drop"
+  ) |>
+
+  # Visualize the seasonally adjusted market growth pattern
+  ggplot(aes(x = months_since_mobile_launch)) +
+
+  # Display the middle 50% of observations
+  geom_ribbon(
+    aes(ymin = lower_quartile, ymax = upper_quartile),
+    fill = "steelblue",
+    alpha = 0.2
+  ) +
+
+  # Display the median
+  geom_line(
+    aes(y = median_handle),
+    color = "steelblue",
+    linewidth = 1
+  ) +
+  labs(
+    title = "Seasonally Adjusted Sports Betting Market Growth",
+    subtitle = "Median and Interquartile Range",
+    x = "Months Since Mobile Launch",
+    y = "Adjusted Monthly Handle Per Capita ($)"
+  ) +
+  theme_minimal()
+```
+After adjusting for seasonality, we observe a smoother growth pattern during the first three years following the introduction of mobile sports betting. While the rate of growth appears to vary over time, median handle per capita continues to increase throughout the period. We also continue to observe greater dispersion across markets as they develop, suggesting that factors other than seasonality account for some of the differences in sports betting activity across states.
+
+### Annual Market Growth Rates
+
+To better understand the growth associated with market maturity, we will calculate annual handle per capita for the first three full years following the introduction of mobile sports betting. We will exclude inaugural months, given that these may represent partial months of operations. We will also restrict our analysis to states for which we have three complete years of data, allowing us to compare growth across a consistent group of markets. Since each year encompasses an entire sports calendar, we will use unadjusted handle per capita.
+
+```{r}
+# Calculate annual handle per capita following mobile launch
+annual_market_growth <- sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Retain the first three full years, excluding inaugural months
+  filter(
+    months_since_mobile_launch >= 1,
+    months_since_mobile_launch <= 36
+  ) |>
+
+  # Classify observations by year of market maturity
+  mutate(
+    market_year = case_when(
+      months_since_mobile_launch <= 12 ~ 1,
+      months_since_mobile_launch <= 24 ~ 2,
+      months_since_mobile_launch <= 36 ~ 3
+    )
+  ) |>
+
+  # Group observations by state and market year
+  group_by(state, market_year) |>
+
+  # Retain only complete years with reported handle per capita
+  filter(
+    n() == 12,
+    n_distinct(month) == 12,
+    all(!is.na(handle_per_capita))
+  ) |>
+
+  # Calculate annual handle per capita
+  summarise(
+    annual_handle_per_capita = sum(handle_per_capita),
+    .groups = "drop"
+  ) |>
+
+  # Retain only states with three complete years
+  group_by(state) |>
+  filter(n() == 3) |>
+  ungroup()
+
+# Examine the dimensions of our dataset
+dim(annual_market_growth)
+
+# Count the number of states included in our analysis
+n_distinct(annual_market_growth$state)
+
+# Display annual handle per capita for each state
+knitr::kable(annual_market_growth, digits = 2)
+```
+We have 23 states for which we have three complete years of data following the introduction of mobile sports betting. While there are considerable differences in annual handle per capita across these states, all 23 markets experienced an increase in handle per capita in each of their second and third years.
+
+```{r}
+# Calculate annual growth rates for each state
+annual_growth_rates <- annual_market_growth |>
+
+  # Restructure the dataset to have one row per state
+  pivot_wider(
+    names_from = market_year,
+    values_from = annual_handle_per_capita,
+    names_prefix = "year_"
+  ) |>
+
+  mutate(
+    # Calculate growth from Year 1 to Year 2
+    growth_year_2 = (year_2 / year_1 - 1) * 100,
+
+    # Calculate growth from Year 2 to Year 3
+    growth_year_3 = (year_3 / year_2 - 1) * 100,
+
+    # Calculate compound annual growth from Year 1 to Year 3
+    cagr = ((year_3 / year_1)^(1 / 2) - 1) * 100
+  )
+
+# Display annual growth rates by state
+knitr::kable(annual_growth_rates, digits = 2)
+```
+We observe considerable variability in annual growth rates across states. Compound annual growth rates range from approximately 6% in Michigan to 139% in Iowa. Some of these differences may be attributable to differences in regulatory market structures, the timing of market launches and the impact of COVID.
+
+```{r}
+# Summarize annual growth rates across states
+tibble(
+  growth_measure = c(
+    "Year 2 Growth",
+    "Year 3 Growth",
+    "CAGR"
+  ),
+
+  # Calculate mean growth rates
+  mean_growth = c(
+    mean(annual_growth_rates$growth_year_2),
+    mean(annual_growth_rates$growth_year_3),
+    mean(annual_growth_rates$cagr)
+  ),
+
+  # Calculate median growth rates
+  median_growth = c(
+    median(annual_growth_rates$growth_year_2),
+    median(annual_growth_rates$growth_year_3),
+    median(annual_growth_rates$cagr)
+  )
+) |>
+  knitr::kable(digits = 2)
+```
+
+While growth remains substantial during the third year, we observe a deceleration in growth in 18 of the 23 states. The median compound annual growth rate during this period was approximately 27%. Given the differences between the mean and median growth rates, particularly during the second year, we will place greater emphasis on median growth rates in our exploratory analysis.
+
+### Longer-Term Market Growth
+
+While our previous analysis focused on the first three years following the introduction of mobile sports betting, we also want to examine growth over a longer period. Several states have been offering mobile sports betting for considerably longer than three years. These markets may provide valuable insight into whether growth eventually stabilizes and how long it takes for markets to reach maturity.
+
+```{r}
+# Calculate annual handle per capita for all available years
+annual_market_growth_all <- sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Exclude inaugural months
+  filter(months_since_mobile_launch >= 1) |>
+
+  # Classify observations by year of market maturity
+  mutate(
+    market_year = ceiling(months_since_mobile_launch / 12)
+  ) |>
+
+  # Group observations by state and market year
+  group_by(state, market_year) |>
+
+  # Retain only complete years with reported handle per capita
+  filter(
+    n() == 12,
+    n_distinct(month) == 12,
+    all(!is.na(handle_per_capita))
+  ) |>
+
+  # Calculate annual handle per capita
+  summarise(
+    annual_handle_per_capita = sum(handle_per_capita),
+    .groups = "drop"
+  )
+
+# Examine the dimensions of our dataset
+dim(annual_market_growth_all)
+
+# Count the number of states represented in each market year
+annual_market_growth_all |>
+  count(market_year, name = "number_of_states") |>
+  knitr::kable()
+```
+
+By extending our analysis beyond the first three years, we now have 126 complete annual observations across 28 states. As expected, the number of states represented decreases as we move into later years of market maturity. While these observations provide valuable insight into the development of more mature markets, we should be cautious when drawing conclusions from the later years given the smaller sample sizes.
+
+```{r}
+# Calculate annual growth rates across all available years
+annual_growth_rates_all <- annual_market_growth_all |>
+
+  # Group observations by state
+  group_by(state) |>
+
+  # Arrange observations chronologically within each state
+  arrange(market_year, .by_group = TRUE) |>
+
+  mutate(
+    # Retrieve the previous year's handle per capita
+    previous_year_handle = lag(annual_handle_per_capita),
+
+    # Calculate year-over-year growth for consecutive years
+    annual_growth = if_else(
+      market_year - lag(market_year) == 1 &
+        previous_year_handle > 0,
+      (annual_handle_per_capita / previous_year_handle - 1) * 100,
+      NA_real_
+    )
+  ) |>
+
+  ungroup()
+
+# Summarize annual growth rates by market maturity
+annual_growth_summary <- annual_growth_rates_all |>
+
+  # Exclude observations without a prior-year comparison
+  filter(!is.na(annual_growth)) |>
+
+  # Group observations by market year
+  group_by(market_year) |>
+
+  summarise(
+    number_of_states = n_distinct(state),
+    mean_growth = mean(annual_growth),
+    median_growth = median(annual_growth),
+    lower_quartile = quantile(annual_growth, 0.25),
+    upper_quartile = quantile(annual_growth, 0.75),
+    .groups = "drop"
+  )
+
+# Display the annual growth summary
+knitr::kable(annual_growth_summary, digits = 2)
+```
+
+```{r}
+# Visualize annual growth rates by market maturity
+annual_growth_summary |>
+  ggplot(aes(x = market_year)) +
+
+  # Display the interquartile range
+  geom_ribbon(
+    aes(
+      ymin = lower_quartile,
+      ymax = upper_quartile
+    ),
+    fill = "steelblue",
+    alpha = 0.2
+  ) +
+
+  # Display median annual growth
+  geom_line(
+    aes(y = median_growth),
+    color = "steelblue",
+    linewidth = 1
+  ) +
+
+  # Display individual annual median values
+  geom_point(
+    aes(y = median_growth),
+    color = "steelblue"
+  ) +
+
+  # Add a reference line representing zero growth
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed",
+    color = "red"
+  ) +
+
+  # Display each year of market maturity on the x-axis
+  scale_x_continuous(breaks = 2:8) +
+
+  labs(
+    title = "Annual Sports Betting Growth by Market Maturity",
+    subtitle = "Median and Interquartile Range",
+    x = "Market Year",
+    y = "Annual Growth in Handle Per Capita (%)"
+  ) +
+  theme_minimal()
+```
+When examining annual growth over a longer period, we observe a clear deceleration in the rate of growth as sports betting markets mature. While median annual growth exceeds 20% during the second and third years following the introduction of mobile sports betting, it falls below 10% by the fifth year. These results suggest a nonlinear relationship between market maturity and growth. While median annual growth turns negative during the seventh and eighth years, we should be cautious when interpreting these results given the limited number of states represented. We should also consider the impact of COVID and broader industry developments when interpreting historical growth rates.
 
 # Data Preparation for Modeling
 
