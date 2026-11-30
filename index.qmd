@@ -18,7 +18,7 @@ activity across U.S. jurisdictions.
 # Data
 For this project, we will be using the same data we used in Project 2. The sports betting dataset consists of 2,377 monthly observations across 35 U.S. jurisdictions, covering the period from June 2018 through August 2026. The data was personally collected and compiled from reports published primarily by state gaming regulators.
 
-The dataset includes sports betting handle, gross gaming revenue, taxable revenue, taxes, promotional deductions, and hold percentages, as well as a breakdown of mobile and retail sports betting activity where available.
+The dataset includes sports betting handle, gross gaming revenue, taxable revenue, taxes, reported promotions, and hold percentages, as well as a breakdown of mobile and retail sports betting activity where available.
 
 We will also be using annual state population estimates from the U.S. Census Bureau covering the period from 2018 through 2025.
 ```{r}
@@ -960,6 +960,833 @@ annual_growth_summary |>
   theme_minimal()
 ```
 When examining annual growth over a longer period, we observe a clear deceleration in the rate of growth as sports betting markets mature. While median annual growth exceeds 20% during the second and third years following the introduction of mobile sports betting, it falls below 10% by the fifth year. These results suggest a nonlinear relationship between market maturity and growth. While median annual growth turns negative during the seventh and eighth years, we should be cautious when interpreting these results given the limited number of states represented. We should also consider the impact of COVID and broader industry developments when interpreting historical growth rates.
+
+## Market Structure and Sports Betting Activity
+
+Another factor that may influence the level of sports betting activity is the regulatory structure of each market. As previously discussed, we have classified mobile sports betting markets into four categories: None, Exclusive, Restricted, and Competitive. We want to examine whether there are meaningful differences in handle per capita across these market structures and whether these differences persist as markets mature.
+
+```{r}
+# Compare sports betting activity across market structures
+sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Visualize the distribution of adjusted handle per capita
+  ggplot(aes(
+    x = mobile_market_structure,
+    y = handle_per_capita_adjusted,
+    fill = mobile_market_structure
+  )) +
+
+  # Display the distribution for each market structure
+  geom_boxplot(alpha = 0.6) +
+
+  labs(
+    title = "Sports Betting Activity by Market Structure",
+    subtitle = "Seasonally Adjusted Handle Per Capita",
+    x = "Mobile Market Structure",
+    y = "Adjusted Monthly Handle Per Capita ($)"
+  ) +
+
+  # Remove the legend since categories are on the x-axis
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+```{r}
+# Summarize sports betting activity by market structure
+sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Group observations by mobile market structure
+  group_by(mobile_market_structure) |>
+
+  summarise(
+    # Count states and monthly observations
+    number_of_states = n_distinct(state),
+    observations = n(),
+
+    # Calculate mean and median adjusted handle per capita
+    mean_handle = mean(
+      handle_per_capita_adjusted, na.rm = TRUE
+    ),
+    median_handle = median(
+      handle_per_capita_adjusted, na.rm = TRUE
+    ),
+
+    # Calculate the standard deviation
+    sd_handle = sd(
+      handle_per_capita_adjusted, na.rm = TRUE
+    ),
+
+    .groups = "drop"
+  ) |>
+
+  knitr::kable(digits = 2)
+```
+
+We observe considerable differences in sports betting activity across regulatory market structures. Median seasonally adjusted monthly handle per capita in competitive markets is approximately $59, compared to $32 in restricted markets, $28 in exclusive markets and $4 in markets without statewide mobile sports betting. While these results suggest a relationship between the level of competition and sports betting activity, we also need to account for differences in market maturity before drawing further conclusions.
+
+To better understand the relationship between regulatory market structure and sports betting activity, we will examine how handle per capita evolves following the introduction of mobile sports betting across competitive, restricted and exclusive markets.
+
+```{r}
+# Compare market growth across mobile market structures
+sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Retain mobile markets and the first 36 months
+  filter(
+    mobile_market_structure != "None",
+    months_since_mobile_launch >= 0,
+    months_since_mobile_launch <= 35
+  ) |>
+
+  # Group observations by market structure and maturity
+  group_by(
+    mobile_market_structure,
+    months_since_mobile_launch
+  ) |>
+
+  # Calculate median adjusted handle per capita
+  summarise(
+    median_handle = median(
+      handle_per_capita_adjusted, na.rm = TRUE
+    ),
+    number_of_states = n_distinct(state),
+    .groups = "drop"
+  ) |>
+
+  # Visualize market growth by regulatory structure
+  ggplot(aes(
+    x = months_since_mobile_launch,
+    y = median_handle,
+    color = mobile_market_structure
+  )) +
+
+  geom_line(linewidth = 1) +
+
+  labs(
+    title = "Market Growth by Regulatory Market Structure",
+    subtitle = "Seasonally Adjusted Median Handle Per Capita",
+    x = "Months Since Mobile Launch",
+    y = "Adjusted Monthly Handle Per Capita ($)",
+    color = "Market Structure"
+  ) +
+
+  theme_minimal()
+```
+
+Even when comparing markets at similar stages of maturity, we observe considerably higher handle per capita in competitive mobile sports betting markets. Competitive markets also appear to exhibit a more consistent growth pattern during the first three years following the introduction of mobile sports betting. Interestingly, while exclusive markets initially exhibit lower handle per capita than restricted markets, the differences appear to narrow as these markets develop. These results provide further support for including both regulatory market structure and market maturity as predictors in our models. However, we should be cautious when interpreting the growth patterns of restricted and exclusive markets given the relatively small number of states represented.
+
+We also want to examine the relationship between market maturity and sports betting activity in markets without statewide mobile sports betting. We will therefore extend our analysis to include all four regulatory market structures and all available months. For this analysis, we will measure market maturity from the initial introduction of sports betting rather than the introduction of mobile sports betting.
+
+```{r}
+# Compare overall market growth across all market structures
+sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Group observations by market structure and overall maturity
+  group_by(
+    mobile_market_structure,
+    months_since_launch
+  ) |>
+
+  # Calculate median seasonally adjusted handle per capita
+  summarise(
+    median_handle = median(
+      handle_per_capita_adjusted, na.rm = TRUE
+    ),
+    number_of_states = n_distinct(state),
+    .groups = "drop"
+  ) |>
+
+  # Visualize market growth across all market structures
+  ggplot(aes(
+    x = months_since_launch,
+    y = median_handle,
+    color = mobile_market_structure
+  )) +
+
+  geom_line(linewidth = 1) +
+
+  # Display market maturity in 12-month increments
+  scale_x_continuous(breaks = seq(0, 96, by = 12)) +
+
+  labs(
+    title = "Sports Betting Activity by Market Structure and Maturity",
+    subtitle = "Seasonally Adjusted Median Handle Per Capita",
+    x = "Months Since Initial Launch",
+    y = "Adjusted Monthly Handle Per Capita ($)",
+    color = "Market Structure"
+  ) +
+
+  theme_minimal()
+```
+
+When extending our analysis to include all four market structures and all available months, we continue to observe considerable differences in sports betting activity across regulatory market structures. Competitive markets generally exhibit higher handle per capita, while markets without statewide mobile sports betting show relatively limited growth over time. We also observe some evidence of handle per capita stabilizing as markets mature. However, changes in the composition of our sample, particularly during later stages of market maturity, may account for some of the fluctuations we observe.
+
+For example, the significant increase in median handle per capita observed in competitive markets at month 96 is attributable to New Jersey becoming the only state represented in this category. This highlights the importance of considering both the size and composition of our sample when interpreting market growth at later stages of maturity.
+
+## Historical Hold Percentages
+
+Given that the ultimate objective of this project is to forecast state tax revenue, we also want to examine the relationship between sports betting handle and gross gaming revenue. We will examine how hold percentages have evolved over time and whether there are meaningful differences in hold percentages between retail and mobile sports betting. This analysis will help us determine what hold percentage assumptions may be appropriate when estimating future gross gaming revenue.
+
+```{r}
+# Examine historical annual hold percentages in Nevada
+nevada_annual_hold <- nevada_history |>
+
+  # Create a calendar year variable
+  mutate(year = lubridate::year(month)) |>
+
+  # Group observations by calendar year
+  group_by(year) |>
+
+  # Retain only complete calendar years
+  filter(n() == 12) |>
+
+  summarise(
+    # Calculate total annual handle and revenue
+    annual_handle = sum(handle),
+    annual_revenue = sum(revenue),
+
+    # Calculate annual hold percentage
+    annual_hold = (annual_revenue / annual_handle) * 100,
+
+    .groups = "drop"
+  )
+
+# Visualize historical annual hold percentages
+nevada_annual_hold |>
+  ggplot(aes(x = year, y = annual_hold)) +
+
+  geom_line(color = "steelblue", linewidth = 1) +
+  geom_point(color = "steelblue") +
+
+  labs(
+    title = "Historical Annual Sports Betting Hold - Nevada",
+    subtitle = "1988–2025",
+    x = "Calendar Year",
+    y = "Annual Hold Percentage (%)"
+  ) +
+
+  theme_minimal()
+```
+
+Despite considerable variability from year to year, we observe a general increase in annual hold percentages in Nevada over the period examined. While annual hold percentages were generally around 3% during the late 1980s and early 1990s, they reached approximately 7.5% in 2025. Some of this increase may be attributable to changes in the types of betting products offered by operators. Given these changes, more recent hold percentages may be more appropriate when estimating future gross gaming revenue.
+
+Given the differences in product offerings between retail and mobile sports betting, we also want to examine whether there are meaningful differences in hold percentages between these two distribution channels. We will calculate annual hold percentages across U.S. markets and examine how they have evolved since 2018.
+
+```{r}
+# Calculate annual hold percentages by distribution channel
+annual_hold <- sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Exclude the incomplete 2026 calendar year
+  filter(year <= 2025) |>
+
+  # Group observations by calendar year
+  group_by(year) |>
+
+  summarise(
+    # Calculate total hold using matched handle and revenue
+    total_hold = 100 *
+      sum(revenue[!is.na(handle) & !is.na(revenue)]) /
+      sum(handle[!is.na(handle) & !is.na(revenue)]),
+
+    # Calculate mobile hold using matched observations
+    mobile_hold = 100 *
+      sum(revenue_mobile_for_split[
+        !is.na(mobile_for_split) &
+        !is.na(revenue_mobile_for_split)
+      ]) /
+      sum(mobile_for_split[
+        !is.na(mobile_for_split) &
+        !is.na(revenue_mobile_for_split)
+      ]),
+
+    # Calculate retail hold using matched observations
+    retail_hold = 100 *
+      sum(revenue_retail_for_split[
+        !is.na(retail_for_split) &
+        !is.na(revenue_retail_for_split)
+      ]) /
+      sum(retail_for_split[
+        !is.na(retail_for_split) &
+        !is.na(revenue_retail_for_split)
+      ]),
+
+    .groups = "drop"
+  )
+
+# Display annual hold percentages
+knitr::kable(annual_hold, digits = 2)
+```
+
+```{r}
+# Visualize historical hold percentages by distribution channel
+annual_hold |>
+
+  # Restructure the dataset for visualization
+  pivot_longer(
+    cols = c(total_hold, mobile_hold, retail_hold),
+    names_to = "channel",
+    values_to = "hold_percentage"
+  ) |>
+
+  # Assign descriptive labels to the distribution channels
+  mutate(
+    channel = factor(
+      channel,
+      levels = c("total_hold", "mobile_hold", "retail_hold"),
+      labels = c("Total", "Mobile", "Retail")
+    )
+  ) |>
+
+  # Visualize annual hold percentages
+  ggplot(aes(
+    x = year,
+    y = hold_percentage,
+    color = channel
+  )) +
+
+  geom_line(linewidth = 1) +
+  geom_point() +
+
+  scale_x_continuous(breaks = 2018:2025) +
+
+  labs(
+    title = "Historical Annual Sports Betting Hold Percentages",
+    subtitle = "2018–2025, Excluding Nevada and Washington, D.C.",
+    x = "Calendar Year",
+    y = "Annual Hold Percentage (%)",
+    color = "Distribution Channel"
+  ) +
+
+  theme_minimal()
+```
+
+While retail sports betting initially exhibited considerably higher hold percentages than mobile sports betting, we observe a sustained increase in mobile hold percentages over the period examined. Mobile hold increased from approximately 6.9% in 2018 to 10.3% in 2025, surpassing retail hold in 2024. Some of this increase may be attributable to changes in mobile product offerings, particularly the increased availability and popularity of same-game parlays. Given the evolution of hold percentages over time, more recent observations may be more appropriate when estimating future gross gaming revenue.
+
+### Hold Percentages by Market Structure
+
+Given the evolution of hold percentages over time, we want to examine whether there are meaningful differences in hold percentages across regulatory market structures. We will examine the entire historical period from 2018 through 2025, while placing greater emphasis on more recent observations when developing our assumptions for future gross gaming revenue.
+
+```{r}
+# Calculate historical hold percentages by market structure
+hold_by_structure <- sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Retain all available observations through 2025
+  filter(year >= 2018, year <= 2025) |>
+
+  # Retain observations with both handle and revenue
+  filter(!is.na(handle), !is.na(revenue)) |>
+
+  # Group observations by year and market structure
+  group_by(year, mobile_market_structure) |>
+
+  summarise(
+    # Count the number of states and monthly observations
+    number_of_states = n_distinct(state),
+    observations = n(),
+
+    # Calculate aggregate handle and revenue
+    total_handle = sum(handle),
+    total_revenue = sum(revenue),
+
+    # Calculate handle-weighted hold percentage
+    hold_percentage = (total_revenue / total_handle) * 100,
+
+    .groups = "drop"
+  )
+
+# Display hold percentages by year and market structure
+hold_by_structure |>
+  select(
+    year,
+    mobile_market_structure,
+    number_of_states,
+    observations,
+    hold_percentage
+  ) |>
+  knitr::kable(digits = 2)
+```
+
+```{r}
+# Compare historical hold percentages across market structures
+hold_by_structure |>
+  ggplot(aes(
+    x = year,
+    y = hold_percentage,
+    color = mobile_market_structure
+  )) +
+
+  # Display annual hold percentages over time
+  geom_line(linewidth = 1) +
+  geom_point() +
+
+  # Display all calendar years
+  scale_x_continuous(breaks = 2018:2025) +
+
+  labs(
+    title = "Sports Betting Hold by Regulatory Market Structure",
+    subtitle = "2018–2025, Excluding Nevada and Washington, D.C.",
+    x = "Calendar Year",
+    y = "Annual Hold Percentage (%)",
+    color = "Market Structure"
+  ) +
+
+  theme_minimal()
+```
+
+When examining hold percentages over the entire historical period, we observe a general increase in hold percentages across all three mobile market structures in recent years. Competitive markets generally exhibit lower hold percentages than restricted and exclusive markets, which may be attributable in part to greater competition among operators. Markets without statewide mobile sports betting have historically exhibited higher hold percentages, although we also observe greater variability from year to year. These results provide further support for using recent historical observations and distinguishing between regulatory market structures when developing our hold percentage assumptions.
+
+The decline in hold percentages observed in markets without statewide mobile sports betting in 2024 is attributable in part to changes in the composition of this category following the introduction of mobile sports betting in Delaware. Additionally, Mississippi, which accounted for approximately 76% of handle in this category in 2024, experienced a decline in its hold percentage from 10.8% to 9.2%. This highlights the influence that individual states can have on our aggregate hold percentages.
+
+## Promotions and Taxable Revenue
+
+Given the differences in the treatment of promotional deductions across states, we want to examine how reported promotions have evolved over time and how they may influence taxable revenue and effective tax rates. We are particularly interested in whether promotions are higher during the early stages of market development and whether they decline as markets mature. While the variable `promos_dedux` contains reported promotional amounts, these amounts are not necessarily deductible for tax purposes.
+
+```{r}
+# Examine the availability of reported promotions by state
+sports_market |>
+  group_by(state) |>
+
+  summarise(
+    # Count total monthly observations
+    observations = n(),
+
+    # Count observations with reported promotions
+    reported = sum(!is.na(promos_dedux)),
+
+    # Count observations with missing promotion data
+    missing = sum(is.na(promos_dedux)),
+
+    # Count observations with positive promotional amounts
+    positive = sum(promos_dedux > 0, na.rm = TRUE),
+
+    # Calculate the percentage of observations with reported data
+    reporting_percentage = reported / observations * 100,
+
+    .groups = "drop"
+  ) |>
+
+  # Arrange states by completeness of reporting
+  arrange(desc(reporting_percentage)) |>
+  knitr::kable(digits = 2)
+```
+
+Of the 35 jurisdictions included in our dataset, 11 have complete data on reported promotions, accounting for 623 monthly observations. The remaining 24 jurisdictions have no reported promotional data in our dataset. It is important to note that the absence of reported promotional data does not imply the absence of promotional spending. New York, for example, is a market where operators offer promotions despite the amounts not being disclosed in our dataset. Additionally, states differ in whether they allow operators to deduct promotions from gross gaming revenue for tax purposes. We will therefore restrict our analysis of promotional activity to the 11 states for which we have data, recognizing that our sample may not be representative of the broader U.S. sports betting market.
+
+### Promotions and Market Maturity
+
+To better understand how promotions evolve as markets mature, we will examine the first 36 months following the introduction of mobile sports betting. We will calculate promotions as a percentage of both handle and gross gaming revenue. Unlike our earlier analysis of annual market growth, we will retain inaugural months given that operators may engage in particularly aggressive promotional activity when launching in new markets.
+
+```{r}
+# Examine promotions following mobile launch
+promo_maturity <- sports_market |>
+
+  # Retain observations with reported promotions,
+  # handle and gross gaming revenue
+  filter(
+    primary_model_include == TRUE,
+    !is.na(promos_dedux),
+    !is.na(handle),
+    !is.na(revenue)
+  ) |>
+
+  # Retain the first 36 months following mobile launch
+  filter(
+    months_since_mobile_launch >= 0,
+    months_since_mobile_launch <= 35
+  ) |>
+
+  # Group observations by market maturity
+  group_by(months_since_mobile_launch) |>
+
+  summarise(
+    # Count the number of states represented
+    number_of_states = n_distinct(state),
+
+    # Calculate aggregate handle, revenue and promotions
+    total_handle = sum(handle),
+    total_revenue = sum(revenue),
+    total_promos = sum(promos_dedux),
+
+    # Calculate promotions as a percentage of handle
+    promos_pct_handle = if_else(
+      total_handle > 0,
+      total_promos / total_handle * 100,
+      NA_real_
+    ),
+
+    # Calculate promotions as a percentage of revenue
+    promos_pct_revenue = if_else(
+      total_revenue > 0,
+      total_promos / total_revenue * 100,
+      NA_real_
+    ),
+
+    .groups = "drop"
+  )
+
+# Display promotions as percentages of handle and GGR
+promo_maturity |>
+  select(
+    months_since_mobile_launch,
+    number_of_states,
+    promos_pct_handle,
+    promos_pct_revenue
+  ) |>
+  knitr::kable(digits = 2)
+```
+
+```{r}
+# Visualize promotions as markets mature
+promo_maturity |>
+
+  # Restructure the dataset for visualization
+  pivot_longer(
+    cols = c(promos_pct_handle, promos_pct_revenue),
+    names_to = "measure",
+    values_to = "percentage"
+  ) |>
+
+  # Assign descriptive labels to each measure
+  mutate(
+    measure = factor(
+      measure,
+      levels = c("promos_pct_handle", "promos_pct_revenue"),
+      labels = c(
+        "Promotions as % of Handle",
+        "Promotions as % of GGR"
+      )
+    )
+  ) |>
+
+  # Visualize promotions by market maturity
+  ggplot(aes(
+    x = months_since_mobile_launch,
+    y = percentage
+  )) +
+
+  geom_line(color = "steelblue", linewidth = 1) +
+  geom_point(color = "steelblue") +
+
+  # Display each measure in a separate panel
+  # Allow each panel to have its own y-axis scale
+  facet_wrap(
+    ~ measure,
+    ncol = 1,
+    scales = "free_y"
+  ) +
+
+  # Display market maturity in six-month increments
+  scale_x_continuous(breaks = seq(0, 36, by = 6)) +
+
+  labs(
+    title = "Promotions by Market Maturity",
+    subtitle = "First 36 Months Following Mobile Launch",
+    x = "Months Since Mobile Launch",
+    y = "Percentage (%)"
+  ) +
+
+  theme_minimal()
+```
+
+We observe a substantial decline in promotions following the introduction of mobile sports betting. During the inaugural month, promotions accounted for approximately 24% of handle and 160% of gross gaming revenue. While these percentages decline considerably during the first few months of operations, we also observe a more gradual decline as markets mature. By the end of the third year, promotions accounted for approximately 2.3% of handle and 22% of gross gaming revenue.
+
+These results suggest that market maturity may also influence the relationship between gross gaming revenue and state tax revenue in states that allow for the deduction of promotions. However, we should consider differences in the regulatory treatment of promotions across states, as well as changes in the composition of our sample over time.
+
+### Relationship Between Promotions and Taxable Revenue
+
+Given that our ultimate objective is to forecast state tax revenue, we want to examine the extent to which promotions may explain differences between gross gaming revenue and taxable revenue. We will compare reported taxable revenue with gross gaming revenue less reported promotions across the 11 states for which promotion data is available. We do not assume that all reported promotions are deductible for tax purposes.
+
+```{r}
+# Examine the relationship between promotions and taxable revenue
+promo_taxable <- sports_market |>
+
+  # Retain observations with all three variables reported
+  filter(
+    !is.na(revenue),
+    !is.na(promos_dedux),
+    !is.na(taxable_revenue)
+  ) |>
+
+  # Group observations by state
+  group_by(state) |>
+
+  summarise(
+    # Count monthly observations
+    observations = n(),
+
+    # Calculate aggregate amounts in millions of dollars
+    gross_revenue = sum(revenue) / 1000000,
+    promotions = sum(promos_dedux) / 1000000,
+    reported_taxable = sum(taxable_revenue) / 1000000,
+
+    # Calculate GGR less promotions for comparison
+    ggr_less_promos = gross_revenue - promotions,
+
+    .groups = "drop"
+  )
+
+# Display results by state using shorter column labels
+promo_taxable |>
+  select(state, observations, gross_revenue, promotions,
+         ggr_less_promos, reported_taxable) |>
+  knitr::kable(
+    digits = 2,
+    col.names = c("State", "Months", "GGR", "Promotions",
+                  "GGR Less Promos", "Taxable Revenue"),
+    caption = "Reported financial amounts by state ($ millions)"
+  )
+```
+
+One important consideration when examining promotions is that not all states allow operators to deduct promotional amounts from gross gaming revenue for tax purposes. North Carolina and Ohio are examples of states that report promotional amounts but do not allow operators to deduct them during the period examined. Pennsylvania, on the other hand, allows for such deductions. Consequently, the impact of promotional spending on state tax revenue will depend not only on the magnitude of promotional spending but also on the regulatory treatment of these amounts. This reinforces the importance of using state-specific effective tax rates when developing our tax revenue forecasts.
+
+## Effective Tax Rates
+
+Given the differences in statutory tax rates and the regulatory treatment of promotions across states, we want to examine the relationship between gross gaming revenue and state tax revenue. We will calculate effective tax rates as a percentage of gross gaming revenue and examine how these rates have evolved over time. This analysis will help us determine what assumptions may be appropriate when translating our gross gaming revenue forecasts into estimates of future state tax revenue.
+
+```{r}
+# Calculate historical annual effective tax rates by state
+annual_tax_rates <- sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(primary_model_include == TRUE) |>
+
+  # Retain all available calendar years through 2025
+  filter(year >= 2018, year <= 2025) |>
+
+  # Retain observations with reported revenue and taxes
+  filter(!is.na(revenue), !is.na(taxes)) |>
+
+  # Group observations by state and calendar year
+  group_by(state, year) |>
+
+  summarise(
+    # Count monthly observations
+    observations = n(),
+    distinct_months = n_distinct(month),
+
+    # Calculate annual gross gaming revenue and taxes
+    annual_revenue = sum(revenue),
+    annual_taxes = sum(taxes),
+
+    .groups = "drop"
+  ) |>
+
+  # Retain complete calendar years with positive annual revenue
+  filter(
+    observations == 12,
+    distinct_months == 12,
+    annual_revenue > 0
+  ) |>
+
+  # Calculate effective tax rates as a percentage of GGR
+  mutate(
+    effective_tax_rate = annual_taxes / annual_revenue * 100
+  )
+
+# Display historical effective tax rates by state and year
+annual_tax_rates |>
+  select(state, year, effective_tax_rate) |>
+
+  # Restructure the table and order the years chronologically
+  pivot_wider(
+    names_from = year,
+    values_from = effective_tax_rate,
+    names_sort = TRUE
+  ) |>
+
+  knitr::kable(digits = 2)
+```
+```{r}
+#| fig-width: 9
+#| fig-height: 10
+
+# Compare effective tax rates across states in 2025
+annual_tax_rates |>
+
+  # Retain the most recent complete calendar year
+  filter(year == 2025) |>
+
+  # Order states by effective tax rate
+  ggplot(aes(
+    x = reorder(state, effective_tax_rate),
+    y = effective_tax_rate
+  )) +
+
+  # Reduce bar width to provide separation between states
+  geom_col(fill = "steelblue", width = 0.70) +
+
+  # Display the effective tax rate at the end of each bar
+  geom_text(
+    aes(label = sprintf("%.2f%%", effective_tax_rate)),
+    hjust = -0.15,
+    size = 3.5
+  ) +
+
+  # Display horizontal bars
+  coord_flip() +
+
+  # Provide additional space for percentage labels
+  scale_y_continuous(
+    breaks = seq(0, 60, by = 10),
+    limits = c(0, 60)
+  ) +
+
+  labs(
+    title = "Effective Sports Betting Tax Rates by State",
+    subtitle = "2025, as a Percentage of Gross Gaming Revenue",
+    x = NULL,
+    y = "Effective Tax Rate (%)"
+  ) +
+
+  theme_minimal() +
+
+  # Remove unnecessary gridlines and improve readability
+  theme(
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.text.y = element_text(size = 10),
+    plot.title = element_text(face = "bold")
+  )
+```
+
+We observe considerable differences in effective tax rates across states, ranging from approximately 5% in Michigan to 52% in New York in 2025. While effective tax rates have remained relatively consistent in some states, we observe significant changes in others. These changes may be attributable to changes in statutory tax rates, regulatory market structures and the treatment of promotions.
+
+Given that tax policies can change over time, historical averages may not necessarily be representative of future effective tax rates. We will therefore treat the effective tax rate as a state-specific assumption when developing our tax revenue forecasts, taking into consideration any known changes in tax policy.
+
+## Negative Handle Observations
+
+Before preparing our data for modeling, we want to identify any observations with negative reported handle.
+
+```{r}
+# Identify observations with negative reported handle
+sports_market |>
+  filter(handle < 0) |>
+  select(
+    state,
+    month,
+    handle,
+    revenue,
+    taxable_revenue,
+    taxes,
+    handle_per_capita
+  ) |>
+  knitr::kable(digits = 2)
+```
+
+Of the 2,377 monthly observations in our dataset, only one has negative reported handle. This observation corresponds to New York in February 2020 and is attributable to an accounting issue that arose during COVID. While we will retain this observation in our historical dataset, we will exclude it when training and evaluating our predictive models, as it is not representative of actual sports betting activity.
+
+## Impact of COVID on Sports Betting Activity
+
+Given the disruption to the U.S. sports calendar and the temporary closure of retail sportsbooks during COVID, we want to examine the extent to which sports betting activity during this period may not be representative of normal market conditions. To reduce the impact of changes in the composition of our sample, we will restrict our analysis to states with complete reporting histories from 2019 through 2021.
+
+```{r}
+# Identify states with complete reporting histories from 2019 to 2021
+covid_states <- sports_market |>
+
+  # Exclude Nevada and Washington, D.C.
+  filter(
+    primary_model_include == TRUE,
+    year >= 2019,
+    year <= 2021
+  ) |>
+
+  # Group observations by state
+  group_by(state) |>
+
+  # Retain states with all 36 monthly observations
+  filter(
+    n() == 36,
+    n_distinct(month) == 36,
+    all(!is.na(handle))
+  ) |>
+
+  ungroup()
+
+# Identify the states included in our analysis
+covid_states |>
+  distinct(state) |>
+  knitr::kable()
+```
+
+```{r}
+# Examine sports betting activity before, during and after
+# the initial COVID disruption
+covid_states |>
+
+  # Group observations by reporting month
+  group_by(month) |>
+
+  summarise(
+    # Calculate median seasonally adjusted handle per capita
+    median_handle = median(
+      handle_per_capita_adjusted, na.rm = TRUE
+    ),
+
+    .groups = "drop"
+  ) |>
+
+  # Visualize sports betting activity over time
+  ggplot(aes(x = month, y = median_handle)) +
+
+  # Highlight the period of major sports calendar disruptions
+  annotate(
+    "rect",
+    xmin = as.Date("2020-03-01"),
+    xmax = as.Date("2020-08-01"),
+    ymin = -Inf,
+    ymax = Inf,
+    fill = "red",
+    alpha = 0.1
+  ) +
+
+  geom_line(color = "steelblue", linewidth = 1) +
+  geom_point(color = "steelblue") +
+
+  scale_x_date(
+    date_breaks = "3 months",
+    date_labels = "%b %Y"
+  ) +
+
+  labs(
+    title = "Impact of COVID on Sports Betting Activity",
+    subtitle = "States with Complete Reporting Histories, 2019–2021",
+    x = "Reporting Month",
+    y = "Median Adjusted Handle Per Capita ($)"
+  ) +
+
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+```
+We observe a considerable decline in seasonally adjusted handle per capita between March and July 2020, coinciding with the disruption to the U.S. sports calendar during COVID. Sports betting activity subsequently recovered and continued to increase throughout 2021. Given that our objective is to forecast sports betting activity under normal market conditions, we will exclude observations from March through July 2020 when training and evaluating our predictive models. However, we will retain these observations in our historical dataset.
+
+## Summary of Exploratory Data Analysis
+
+Our exploratory analysis has provided valuable insight into the growth and development of sports betting markets across the U.S. We observe considerable differences in sports betting activity across regulatory market structures, as well as a nonlinear relationship between market maturity and handle per capita. We have also identified relatively consistent seasonal patterns across markets.
+
+Our analysis of historical hold percentages suggests that more recent observations may be more representative of future hold percentages, while our analysis of promotions and effective tax rates highlights the importance of accounting for regulatory differences across states.
+
+These findings will inform our selection of predictors and the assumptions we will use when translating our sports betting handle predictions into estimates of gross gaming revenue and state tax revenue.
+
+Before fitting our predictive models, we will exclude Nevada and Washington, D.C., the negative handle observation in New York, and observations from March through July 2020. These exclusions leave us with 2,123 monthly observations before any additional preprocessing required for our predictive models.
 
 # Data Preparation for Modeling
 
